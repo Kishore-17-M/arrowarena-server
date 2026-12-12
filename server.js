@@ -8,9 +8,9 @@ const os = require('os');
 
 const PORT = process.env.PORT || 8080;
 const ARENA_RADIUS = 2100;
-const BASE_SPEED = 230;
-const BOOST_SPEED = 395;
-const TURN_SPEED = 4.3;
+const BASE_SPEED = 165;
+const BOOST_SPEED = 285;
+const TURN_SPEED = 3.5;
 const TRAIL_STEP = 12;
 const ORB_COUNT = 220;
 const MIN_BOOST_SCORE = 120;
@@ -117,6 +117,10 @@ function updateBot(bot, active, dt) {
     }
   }
 }
+function sanitizeName(name) {
+  const clean = String(name || 'Player').replace(/[<>&"'`\\/\x00-\x1F\x7F]/g, '').trim().slice(0, 14);
+  return clean || 'Player';
+}
 function createPlayerArrow(id, name, skinIdx) {
   const r = Math.sqrt(Math.random()) * (ARENA_RADIUS - 400);
   const a = Math.random() * Math.PI * 2;
@@ -124,7 +128,7 @@ function createPlayerArrow(id, name, skinIdx) {
   const angle = Math.random() * Math.PI * 2;
   const col = SKINS[(skinIdx || 0) % SKINS.length];
   const arrow = {
-    id, name: String(name || 'Player').slice(0, 14),
+    id, name: sanitizeName(name),
     skin: skinIdx || 0,
     x, y, angle, targetAngle: angle,
     score: 100, peakScore: 100, kills: 0,
@@ -290,21 +294,17 @@ setInterval(() => {
     const appliedTurn = Math.max(-maxTurn, Math.min(maxTurn, diff));
     a.angle += appliedTurn;
 
-    const turnDir = appliedTurn > 0.01 ? 1 : appliedTurn < -0.01 ? -1 : 0;
-    if (turnDir !== 0 && Math.abs(appliedTurn) > 2.0 * dt) {
-      if (a.coilDir === turnDir) a.coilTime = (a.coilTime || 0) + dt;
-      else { a.coilDir = turnDir; a.coilTime = 0; }
-    } else {
-      a.coilTime = Math.max(0, (a.coilTime || 0) - dt * 2.5);
-    }
-    if (a.isBot && a.coilTime > 1.6) {
-      a.targetAngle = a.angle;
-      a.coilTime = 0;
-    } else if (!a.isBot && a.coilTime > 2.4) {
-      a.score = Math.max(100, a.score - 45 * dt);
-      if (a.coilTime > 4.8) {
-        eliminate(a, null, 'coil');
-        continue;
+    if (a.isBot) {
+      const turnDir = appliedTurn > 0.01 ? 1 : appliedTurn < -0.01 ? -1 : 0;
+      if (turnDir !== 0 && Math.abs(appliedTurn) > 2.0 * dt) {
+        if (a.coilDir === turnDir) a.coilTime = (a.coilTime || 0) + dt;
+        else { a.coilDir = turnDir; a.coilTime = 0; }
+      } else {
+        a.coilTime = Math.max(0, (a.coilTime || 0) - dt * 2.5);
+      }
+      if (a.coilTime > 1.6) {
+        a.targetAngle = a.angle;
+        a.coilTime = 0;
       }
     }
 
